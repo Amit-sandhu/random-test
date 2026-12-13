@@ -14,7 +14,8 @@ async def generate():
     voice = "en-US-GuyNeural"
     communicate = edge_tts.Communicate(SCRIPT, voice, rate="+150%", pitch="+0Hz")
 
-    output_file = "/home/amit/Documents/claude_vids/voice/voice.wav"
+    import os
+    output_file = os.path.join(os.path.dirname(__file__), "voice.wav")
     await communicate.save(output_file)
     print(f"Saved voice to {output_file}")
 
@@ -56,7 +57,8 @@ async def generate():
         wt["start"] = round(wt["start"] * scale, 2)
         wt["end"] = round(wt["end"] * scale, 2)
 
-    with open("/home/amit/Documents/claude_vids/voice/words.json", "w") as f:
+    words_file = os.path.join(os.path.dirname(__file__), "words.json")
+    with open(words_file, "w") as f:
         json.dump(word_timings, f, indent=2)
     print(f"Saved words.json with {len(word_timings)} words, total duration: {word_timings[-1]['end']:.1f}s")
 
