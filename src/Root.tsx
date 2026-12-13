@@ -2,7 +2,7 @@ import { Composition } from "remotion";
 import { BridgeShort } from "./videos/bridge/Bridge";
 import { DandiShort } from "./videos/dandi/Bridge";
 
-export const Root = () => {
+export default () => {
   return (
     <>
       <Composition
