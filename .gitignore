@@ -1,0 +1,43 @@
+# Dependencies
+node_modules/
+venv/
+.env
+
+# Build outputs
+out/
+build/
+dist/
+*.mp4
+*.mov
+*.webm
+
+# Audio generated files
+voice/voice.wav
+voice/voice_48k.wav
+voice/words.json
+audio/mix.wav
+audio/stem_*.wav
+audio/cues.md
+audio/_cache/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Remotion cache
+.remotion/
+
+# TypeScript
+*.tsbuildinfo

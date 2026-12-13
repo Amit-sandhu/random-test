@@ -1,0 +1,149 @@
+name: Render Dandi March Video
+
+on:
+  workflow_dispatch:
+    inputs:
+      # Currently informational only - pipeline is hardcoded to Dandi March
+      # To change topic: edit SCRIPT.md, src/videos/dandi/story.ts, audio/timeline.py before pushing
+      topic:
+        description: 'Video topic (currently hardcoded to Dandi March)'
+        required: false
+        default: 'Dandi March 1930'
+
+permissions:
+  contents: read
+
+jobs:
+  render:
+    name: Render Video (CPU)
+    runs-on: ubuntu-latest
+    timeout-minutes: 360  # 6 hours max (CPU render takes 30-60 min)
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            ffmpeg \
+            chromium-browser \
+            libnss3 \
+            libatk-bridge2.0-0 \
+            libdrm2 \
+            libxkbcommon0 \
+            libxcomposite1 \
+            libxdamage1 \
+            libxrandr2 \
+            libgbm1 \
+            libasound2 \
+            libcups2 \
+            libatspi2.0-0 \
+            libxshmfence1
+
+      - name: Install Node dependencies
+        run: npm ci
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install Python dependencies
+        run: |
+          pip install --upgrade pip
+          pip install edge-tts numpy scipy
+
+      - name: Generate voice (Edge TTS)
+        run: |
+          cd /home/amit/Documents/claude_vids
+          python voice/generate_voice.py
+
+      - name: Convert voice to 48kHz stereo WAV
+        run: |
+          ffmpeg -y -i voice/voice.wav -ar 48000 -ac 2 voice/voice_48k.wav
+
+      - name: Mix audio (voice + music + SFX)
+        run: |
+          cd /home/amit/Documents/claude_vids
+          python audio/mix.py
+
+      - name: Render video frames (CPU - SLOW)
+        run: |
+          npx remotion render src/Root.tsx DandiShort out/video.mp4 \
+            --gl=angle \
+            --browser-executable=/usr/bin/chromium-browser \
+            --concurrency=1
+        env:
+          # Disable GPU acceleration for CI
+          MESA_GL_VERSION_OVERRIDE: 3.3
+          MESA_GLSL_VERSION_OVERRIDE: 330
+
+      - name: Mux final video with audio
+        run: |
+          ffmpeg -y -i out/video.mp4 -i audio/mix.wav -c:v copy -c:a aac -b:a 192k -shortest final.mp4
+
+      - name: Verify output
+        run: |
+          ls -la final.mp4
+          ffprobe -v error -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 final.mp4
+
+      - name: Upload video artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: dandi-march-video
+          path: final.mp4
+          retention-days: 30
+
+      - name: Summary
+        run: |
+          echo "## Render Complete" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "✅ Video generated: \`final.mp4\`" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "Download from the **Artifacts** section of this workflow run." >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "**Note:** This pipeline is hardcoded for the Dandi March (1930)." >> $GITHUB_STEP_SUMMARY
+          echo "To change the topic, edit these files and push:" >> $GITHUB_STEP_SUMMARY
+          echo "- \`SCRIPT.md\` - facts & script" >> $GITHUB_STEP_SUMMARY
+          echo "- \`src/videos/dandi/story.ts\` - shot timings & camera" >> $GITHUB_STEP_SUMMARY
+          echo "- \`audio/timeline.py\` - SFX events & music levels" >> $GITHUB_STEP_SUMMARY
+
+  # Optional: Quick test render (first 10 frames only)
+  test-render:
+    name: Quick Test Render (10 frames)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    if: github.event.inputs.topic != ''  # Always run
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+      - name: Install deps
+        run: |
+          sudo apt-get update && sudo apt-get install -y chromium-browser
+          npm ci
+      - name: Test render (10 frames)
+        run: |
+          npx remotion render src/Root.tsx DandiShort out/test.mp4 \
+            --gl=angle \
+            --browser-executable=/usr/bin/chromium-browser \
+            --frames=0-9 \
+            --concurrency=1
+      - name: Upload test
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-render
+          path: out/test.mp4
+          retention-days: 7
