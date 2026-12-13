@@ -1,8 +1,8 @@
-import { Composition } from "remotion";
+import { Composition, registerRoot } from "remotion";
 import { BridgeShort } from "./videos/bridge/Bridge";
 import { DandiShort } from "./videos/dandi/Bridge";
 
-export default () => {
+const Root = () => {
   return (
     <>
       <Composition
@@ -26,3 +26,5 @@ export default () => {
     </>
   );
 };
+
+registerRoot(Root);
