@@ -3,8 +3,6 @@ name: Render Dandi March Video
 on:
   workflow_dispatch:
     inputs:
-      # Currently informational only - pipeline is hardcoded to Dandi March
-      # To change topic: edit SCRIPT.md, src/videos/dandi/story.ts, audio/timeline.py before pushing
       topic:
         description: 'Video topic (currently hardcoded to Dandi March)'
         required: false
@@ -17,7 +15,10 @@ jobs:
   render:
     name: Render Video (CPU)
     runs-on: ubuntu-latest
-    timeout-minutes: 360  # 6 hours max (CPU render takes 30-60 min)
+    timeout-minutes: 360
+    defaults:
+      run:
+        working-directory: ${{ github.workspace }}
 
     steps:
       - name: Checkout repository
@@ -60,21 +61,16 @@ jobs:
       - name: Install Python dependencies
         run: |
           pip install --upgrade pip
-          pip install edge-tts numpy scipy
+          pip install -r requirements.txt
 
       - name: Generate voice (Edge TTS)
-        run: |
-          cd /home/amit/Documents/claude_vids
-          python voice/generate_voice.py
+        run: python voice/generate_voice.py
 
       - name: Convert voice to 48kHz stereo WAV
-        run: |
-          ffmpeg -y -i voice/voice.wav -ar 48000 -ac 2 voice/voice_48k.wav
+        run: ffmpeg -y -i voice/voice.wav -ar 48000 -ac 2 voice/voice_48k.wav
 
       - name: Mix audio (voice + music + SFX)
-        run: |
-          cd /home/amit/Documents/claude_vids
-          python audio/mix.py
+        run: python audio/mix.py
 
       - name: Render video frames (CPU - SLOW)
         run: |
@@ -83,13 +79,11 @@ jobs:
             --browser-executable=/usr/bin/chromium-browser \
             --concurrency=1
         env:
-          # Disable GPU acceleration for CI
           MESA_GL_VERSION_OVERRIDE: 3.3
           MESA_GLSL_VERSION_OVERRIDE: 330
 
       - name: Mux final video with audio
-        run: |
-          ffmpeg -y -i out/video.mp4 -i audio/mix.wav -c:v copy -c:a aac -b:a 192k -shortest final.mp4
+        run: ffmpeg -y -i out/video.mp4 -i audio/mix.wav -c:v copy -c:a aac -b:a 192k -shortest final.mp4
 
       - name: Verify output
         run: |
@@ -117,12 +111,13 @@ jobs:
           echo "- \`src/videos/dandi/story.ts\` - shot timings & camera" >> $GITHUB_STEP_SUMMARY
           echo "- \`audio/timeline.py\` - SFX events & music levels" >> $GITHUB_STEP_SUMMARY
 
-  # Optional: Quick test render (first 10 frames only)
   test-render:
     name: Quick Test Render (10 frames)
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    if: github.event.inputs.topic != ''  # Always run
+    defaults:
+      run:
+        working-directory: ${{ github.workspace }}
 
     steps:
       - uses: actions/checkout@v4
